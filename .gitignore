@@ -1,0 +1,13 @@
+# Virtual environment
+venv/
+
+# Python cache files
+__pycache__/
+*.pyc
+
+# Local database
+medassist.db
+
+# Environment variables and secrets
+.env
+.streamlit/secrets.toml
