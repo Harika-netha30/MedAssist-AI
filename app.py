@@ -1,19 +1,15 @@
-from streamlit_mic_recorder import speech_to_text
-import streamlit as st
-import pandas as pd
+from symptom_checker import analyze_symptoms
+from chatbot import get_response
+from report_analyzer import analyze_report
+from recommendation import get_recommendation
 
-from modules.symptom_checker import analyze_symptoms
-from modules.chatbot import get_response
-from modules.report_analyzer import analyze_report
-from modules.recommendation import get_recommendation
-
-from database.database import (
+from database import (
     create_database,
     save_assessment,
     get_assessments
 )
 
-from database.users import (
+from users import (
     create_users_table,
     register_user,
     login_user
