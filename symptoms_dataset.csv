@@ -1,0 +1,14 @@
+Fever,Cough,Headache,Fatigue,Body Pain,Sore Throat,Runny Nose,Nausea,Vomiting,Stomach Pain,Disease
+1,1,0,1,1,1,1,0,0,0,Flu
+1,1,1,1,1,0,0,0,0,0,Flu
+1,0,1,1,1,0,0,0,0,0,Flu
+0,0,0,0,0,0,0,1,1,1,Stomach Infection
+0,0,0,1,0,0,0,1,1,0,Stomach Infection
+0,0,1,1,1,0,0,0,0,0,Tension Headache
+0,0,1,1,0,0,0,0,0,0,Tension Headache
+0,1,0,1,0,1,1,0,0,0,Common Cold
+0,1,0,0,0,1,1,0,0,0,Common Cold
+1,1,1,1,1,1,1,0,0,0,Flu
+0,0,0,0,0,0,0,1,0,1,Stomach Infection
+0,0,1,1,0,0,0,0,0,0,Tension Headache
+0,1,0,0,0,1,1,0,0,0,Common Cold
