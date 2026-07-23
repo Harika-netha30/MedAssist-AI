@@ -1,3 +1,6 @@
-streamlit
-pandas
-streamlit-mic-recorder
+streamlit==1.60.0
+pandas==2.3.3
+scikit-learn==1.7.2
+streamlit-mic-recorder==0.0.8
+SpeechRecognition==3.17.0
+Pillow==12.3.0
