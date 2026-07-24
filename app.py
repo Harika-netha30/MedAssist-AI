@@ -1,3 +1,7 @@
+from streamlit_mic_recorder import speech_to_text
+import streamlit as st
+import pandas as pd
+
 from symptom_checker import analyze_symptoms
 from chatbot import get_response
 from report_analyzer import analyze_report
