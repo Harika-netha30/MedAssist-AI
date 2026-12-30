@@ -1,13 +1,46 @@
-# Virtual environment
-venv/
-
-# Python cache files
+# Python
 __pycache__/
-*.pyc
+*.py[cod]
+*.pyo
+*$py.class
+venv/
+.venv/
+env/
+.pytest_cache/
 
-# Local database
-medassist.db
-
-# Environment variables and secrets
+# Environment & Secrets
 .env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
 .streamlit/secrets.toml
+
+# Databases & Backups
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+backups/
+
+# Generated test artifacts
+*.mp3
+camera_test.jpg
+needs_review.txt
+
+# Node / Next.js
+node_modules/
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/build/
+
+# IDE & OS
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

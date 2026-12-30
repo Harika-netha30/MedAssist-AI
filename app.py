@@ -1,189 +1,328 @@
 from streamlit_mic_recorder import speech_to_text
+
 import streamlit as st
 import pandas as pd
 
-from modules.symptom_checker import analyze_symptoms
-from modules.chatbot import get_response
-from modules.report_analyzer import analyze_report
-from modules.recommendation import get_recommendation
+from symptom_checker import analyze_symptoms
+from chatbot import get_response
+from report_analyzer import analyze_report
 
-from database.database import (
+from database import (
     create_database,
     save_assessment,
     get_assessments
 )
 
-from database.users import (
+from users import (
     create_users_table,
     register_user,
-    login_user
+    login_user,
+    get_all_users,
+    get_login_history
 )
 
 
-# =========================
+# =====================================================
 # PAGE CONFIGURATION
-# =========================
+# =====================================================
 
 st.set_page_config(
     page_title="MedAssist AI",
-    page_icon="🏥",
-    layout="wide"
+    page_icon="🩺",
+    layout="wide",
+    initial_sidebar_state="expanded"
 )
 
 
-# =========================
+# =====================================================
 # LOAD CSS
-# =========================
+# =====================================================
 
 def load_css():
-    with open("style.css", encoding="utf-8") as file:
-        css = file.read()
 
-    st.markdown(
-        f"<style>{css}</style>",
-        unsafe_allow_html=True
-    )
+    try:
+
+        with open(
+            "style.css",
+            "r",
+            encoding="utf-8"
+        ) as file:
+
+            css = file.read()
+
+
+        st.markdown(
+            f"<style>{css}</style>",
+            unsafe_allow_html=True
+        )
+
+
+    except FileNotFoundError:
+
+        st.error(
+            "style.css file not found. Please keep style.css in the same folder as app.py."
+        )
 
 
 load_css()
 
 
-# =========================
+# =====================================================
 # DATABASE INITIALIZATION
-# =========================
+# =====================================================
 
 create_database()
+
 create_users_table()
 
 
-# =========================
+# =====================================================
 # SESSION STATE
-# =========================
+# =====================================================
 
 if "logged_in" not in st.session_state:
+
     st.session_state.logged_in = False
 
+
 if "username" not in st.session_state:
+
     st.session_state.username = ""
 
 
+if "auth_page" not in st.session_state:
+
+    st.session_state.auth_page = "Login"
+
+
+if "voice_question" not in st.session_state:
+
+    st.session_state.voice_question = ""
+
+
+if "voice_response" not in st.session_state:
+
+    st.session_state.voice_response = ""
+
+
 # =====================================================
-# LOGIN / REGISTER
+# LOGIN / REGISTER PAGE
 # =====================================================
 
 if not st.session_state.logged_in:
 
-    st.markdown(
-        """
-        <div class="login-header">
-            <h1>🏥 MedAssist AI</h1>
-            <p>Your Intelligent Healthcare Assistant</p>
-        </div>
-        """,
-        unsafe_allow_html=True
-    )
-
-    option = st.selectbox(
-        "Choose an option",
-        ["Login", "Register"]
+    st.title(
+        "🩺 MedAssist AI"
     )
 
 
-    # =========================
+    st.write(
+        "Your AI-powered healthcare assistant"
+    )
+
+
+    st.divider()
+
+
+    col1, col2 = st.columns(2)
+
+
+    with col1:
+
+        if st.button(
+            "🔐 Login",
+            use_container_width=True
+        ):
+
+            st.session_state.auth_page = "Login"
+
+
+    with col2:
+
+        if st.button(
+            "📝 Register",
+            use_container_width=True
+        ):
+
+            st.session_state.auth_page = "Register"
+
+
+    st.divider()
+
+
+    # =================================================
     # LOGIN
-    # =========================
+    # =================================================
 
-    if option == "Login":
+    if st.session_state.auth_page == "Login":
 
-        st.subheader("🔐 Login to Your Account")
+        st.subheader(
+            "🔐 Login to Your Account"
+        )
 
-        username = st.text_input("Username")
+
+        st.write(
+            "Access your personalized healthcare dashboard."
+        )
+
+
+        username = st.text_input(
+            "Username",
+            placeholder="Enter your username",
+            key="login_username"
+        )
+
 
         password = st.text_input(
             "Password",
-            type="password"
+            type="password",
+            placeholder="Enter your password",
+            key="login_password"
         )
 
-        if st.button("Login"):
 
-            user = login_user(
-                username,
-                password
-            )
+        if st.button(
+            "🔐 Login to MedAssist",
+            use_container_width=True
+        ):
 
-            if user is not None:
 
-                st.session_state.logged_in = True
-                st.session_state.username = username
+            if (
 
-                st.success("Login successful!")
+                not username.strip()
 
-                st.rerun()
+                or not password.strip()
+
+            ):
+
+                st.error(
+                    "Please enter username and password."
+                )
+
 
             else:
 
-                st.error(
-                    "Invalid username or password."
+                result = login_user(
+                    username.strip(),
+                    password
                 )
 
 
-    # =========================
+                if result:
+
+                    st.session_state.logged_in = True
+
+                    st.session_state.username = (
+                        username.strip()
+                    )
+
+
+                    st.success(
+                        "Login successful!"
+                    )
+
+
+                    st.rerun()
+
+
+                else:
+
+                    st.error(
+                        "Invalid username or password."
+                    )
+
+
+    # =================================================
     # REGISTER
-    # =========================
+    # =================================================
 
     else:
 
-        st.subheader("📝 Create Your Account")
-
-        username = st.text_input(
-            "Create Username"
+        st.subheader(
+            "📝 Create a New Account"
         )
 
-        password = st.text_input(
-            "Create Password",
-            type="password"
+
+        st.write(
+            "Create your MedAssist AI account."
         )
+
+
+        new_username = st.text_input(
+            "Username",
+            placeholder="Create a username",
+            key="register_username"
+        )
+
+
+        new_password = st.text_input(
+            "Password",
+            type="password",
+            placeholder="Create a password",
+            key="register_password"
+        )
+
 
         confirm_password = st.text_input(
             "Confirm Password",
-            type="password"
+            type="password",
+            placeholder="Confirm your password",
+            key="confirm_password"
         )
 
-        if st.button("Register"):
+
+        if st.button(
+            "📝 Create Account",
+            use_container_width=True
+        ):
+
 
             if (
-                username.strip() == ""
-                or password.strip() == ""
+
+                not new_username.strip()
+
+                or not new_password.strip()
+
+                or not confirm_password.strip()
+
             ):
 
-                st.warning(
+                st.error(
                     "Please fill all fields."
                 )
 
-            elif password != confirm_password:
+
+            elif new_password != confirm_password:
 
                 st.error(
                     "Passwords do not match."
                 )
 
+
             else:
 
                 result = register_user(
-                    username,
-                    password
+                    new_username.strip(),
+                    new_password
                 )
+
 
                 if result:
 
                     st.success(
-                        "Registration successful. Please login."
+                        "Account created successfully! Please click Login."
                     )
+
+
+                    st.session_state.auth_page = "Login"
+
 
                 else:
 
                     st.error(
                         "Username already exists."
                     )
+
 
     st.stop()
 
@@ -192,1067 +331,1630 @@ if not st.session_state.logged_in:
 # SIDEBAR
 # =====================================================
 
-st.sidebar.markdown(
-    """
-    <div class="sidebar-brand">
-        <h1>🏥</h1>
-        <h2>MedAssist AI</h2>
-    </div>
-    """,
-    unsafe_allow_html=True
-)
-
-
-st.sidebar.markdown(
-    f"""
-    <div class="user-card">
-        👤 <b>{st.session_state.username}</b>
-    </div>
-    """,
-    unsafe_allow_html=True
-)
-
-
-page = st.sidebar.radio(
-    "Navigation",
-    [
-        "🏠 Home",
-        "🩺 Symptom Checker",
-        "💬 AI Health Assistant",
-        "📄 Medical Report Analyzer",
-        "📊 Health Dashboard",
-        "ℹ️ About"
-    ]
-)
-
-
-if st.sidebar.button("🚪 Logout"):
-
-    st.session_state.logged_in = False
-    st.session_state.username = ""
-
-    st.rerun()
-
-
-# =====================================================
-# HOME PAGE
-# =====================================================
-
-
-# =====================================================
-# HOME PAGE
-# =====================================================
-
-if page == "🏠 Home":
-
-    st.markdown(
-        """
-        <div class="hero-section">
-            <h1>Your Health.<br>Smarter with AI.</h1>
-            <p>
-                MedAssist AI helps you understand your symptoms,
-                analyze basic health reports, and access
-                AI-powered healthcare assistance.
-            </p>
-        </div>
-        """,
-        unsafe_allow_html=True
-    )
-
-
-
-
-    st.subheader(
-        "What can MedAssist AI help you with?"
-    )
-
-
-    # =========================
-    # FEATURE CARDS
-    # =========================
-
-    col1, col2, col3 = st.columns(3)
-
-
-    with col1:
-
-        st.markdown(
-            """
-            <div class="feature-card">
-                <div class="feature-icon">🩺</div>
-                <h3>Symptom Analysis</h3>
-                <p>
-                    Analyze selected symptoms and receive
-                    an AI-generated educational assessment.
-                </p>
-            </div>
-            """,
-            unsafe_allow_html=True
-        )
-
-
-    with col2:
-
-        st.markdown(
-            """
-            <div class="feature-card">
-                <div class="feature-icon">🤖</div>
-                <h3>AI Health Assistant</h3>
-                <p>
-                    Ask general health-related questions
-                    and get instant educational responses.
-                </p>
-            </div>
-            """,
-            unsafe_allow_html=True
-        )
-
-
-    with col3:
-
-        st.markdown(
-            """
-            <div class="feature-card">
-                <div class="feature-icon">📄</div>
-                <h3>Report Analysis</h3>
-                <p>
-                    Upload text-based medical reports
-                    for basic AI-assisted analysis.
-                </p>
-            </div>
-            """,
-            unsafe_allow_html=True
-        )
-
-
-    st.markdown("<br>", unsafe_allow_html=True)
-
-
-    # =========================
-    # HEALTH OVERVIEW
-    # =========================
-
-    st.subheader("Your Health Overview")
-
-
-    assessments = get_assessments(
-        st.session_state.username
-    )
-
-
-    total_assessments = len(
-        assessments
-    )
-
-
-    high_risk = 0
-    moderate_risk = 0
-
-
-    if total_assessments > 0:
-
-        df = pd.DataFrame(
-            assessments,
-            columns=[
-                "ID",
-                "Username",
-                "Symptoms",
-                "Disease",
-                "Risk Level",
-                "Date"
-            ]
-        )
-
-
-        high_risk = len(
-            df[
-                df["Risk Level"] == "High"
-            ]
-        )
-
-
-        moderate_risk = len(
-            df[
-                df["Risk Level"] == "Moderate"
-            ]
-        )
-
-
-    col1, col2, col3 = st.columns(3)
-
-
-    with col1:
-
-        st.metric(
-            "🩺 Total Assessments",
-            total_assessments
-        )
-
-
-    with col2:
-
-        st.metric(
-            "⚠️ Moderate Risk",
-            moderate_risk
-        )
-
-
-    with col3:
-
-        st.metric(
-            "🚨 High Risk",
-            high_risk
-        )
-
-
-    st.markdown("<br>", unsafe_allow_html=True)
-
-
-    st.subheader("Quick Access")
-
-
-    col1, col2 = st.columns(2)
-
-
-    with col1:
-
-        st.info(
-            "🩺 Use the Symptom Checker to analyze your symptoms."
-        )
-
-
-    with col2:
-
-        st.info(
-            "💬 Ask the AI Health Assistant general health questions."
-        )
-
-
-    st.warning(
-        "⚠️ MedAssist AI is an educational project and does not provide medical diagnosis or replace professional healthcare advice."
-    )
-
-
-# =====================================================
-# =====================================================
-# SYMPTOM CHECKER
-# =====================================================
-
-elif page == "🩺 Symptom Checker":
-
-    st.title("🩺 Symptom Checker")
-
-    st.write(
-        "Select your symptoms to receive an AI-generated educational health assessment."
-    )
-
-    st.info(
-        "💡 Select the symptoms you are experiencing. "
-        "MedAssist AI will analyze them and provide an educational assessment."
-    )
-
-    st.subheader(
-        "🔍 What symptoms are you experiencing?"
-    )
-
-    symptoms = st.multiselect(
-        "Select one or more symptoms:",
-        [
-            "Fever",
-            "Cough",
-            "Headache",
-            "Fatigue",
-            "Body Pain",
-            "Sore Throat",
-            "Runny Nose",
-            "Nausea",
-            "Vomiting",
-            "Stomach Pain"
-        ],
-        placeholder="Choose your symptoms..."
-    )
-
-    if symptoms:
-
-        st.success(
-            f"✅ {len(symptoms)} symptom(s) selected"
-        )
-
-    analyze_button = st.button(
-        "🔍 Analyze My Symptoms",
-        use_container_width=True
-    )
-
-    if analyze_button:
-
-        if not symptoms:
-
-            st.warning(
-                "Please select at least one symptom before analyzing."
-            )
-
-        else:
-
-            disease, risk = analyze_symptoms(symptoms)
-
-            save_assessment(
-                st.session_state.username,
-                symptoms,
-                disease,
-                risk
-            )
-
-            recommendation = get_recommendation(
-                disease,
-                risk
-            )
-
-            st.success(
-                "✅ Symptoms analyzed successfully!"
-            )
-
-            st.subheader(
-                "🧠 AI Assessment Result"
-            )
-
-            col1, col2 = st.columns(2)
-
-            with col1:
-
-                st.info(
-                    f"🧠 POSSIBLE CONDITION\n\n{disease}"
-                )
-
-            with col2:
-
-                if risk == "High":
-
-                    st.error(
-                        f"🚨 RISK LEVEL\n\n{risk}"
-                    )
-
-                elif risk == "Moderate":
-
-                    st.warning(
-                        f"⚠️ RISK LEVEL\n\n{risk}"
-                    )
-
-                else:
-
-                    st.success(
-                        f"✅ RISK LEVEL\n\n{risk}"
-                    )
-
-            st.subheader(
-                "💡 Personalized Recommendation"
-            )
-
-            st.info(
-                recommendation
-            )
-
-            st.subheader(
-                "🩺 Selected Symptoms"
-            )
-
-            st.write(
-                ", ".join(symptoms)
-            )
-
-            st.warning(
-                "⚠️ This result is for educational purposes only "
-                "and is not a medical diagnosis. Please consult "
-                "a qualified healthcare professional for medical advice."
-            )
-
-# =====================================================
-
-
-# =====================================================
-
-# =====================================================
-
-# =====================================================
-# AI HEALTH ASSISTANT
-# =====================================================
-
-elif page == "💬 AI Health Assistant":
+with st.sidebar:
 
     st.title(
-        "💬 AI Health Assistant"
-    )
-
-    st.write(
-        "Ask general health-related questions and receive "
-        "educational information from MedAssist AI."
+        "🩺 MedAssist AI"
     )
 
 
-    # =========================
-    # CHAT HISTORY
-    # =========================
-
-    if "chat_history" not in st.session_state:
-
-        st.session_state.chat_history = []
-
-
-    # =========================
-    # DISPLAY CHAT HISTORY
-    # =========================
-
-    for message in st.session_state.chat_history:
-
-        with st.chat_message(
-            message["role"]
-        ):
-
-            st.write(
-                message["content"]
-            )
-
-
-    # =========================
-    # MESSAGE INPUT
-    # =========================
-
-    user_message = st.text_input(
-        "💬 Type your message here:",
-        placeholder="Ask a health-related question..."
+    st.caption(
+        "Healthcare Assistant"
     )
-
-
-    if st.button(
-        "📤 Send Message"
-    ):
-
-        if user_message.strip() == "":
-
-            st.warning(
-                "Please enter a message."
-            )
-
-        else:
-
-            response = get_response(
-                user_message
-            )
-
-
-            st.session_state.chat_history.append(
-                {
-                    "role": "user",
-                    "content": user_message
-                }
-            )
-
-
-            st.session_state.chat_history.append(
-                {
-                    "role": "assistant",
-                    "content": response
-                }
-            )
-
-
-            st.rerun()
-    # =========================
-    
-    
-    # =========================
-    # VOICE INPUT
-    # =========================
-
-    voice_message = speech_to_text(
-        start_prompt="🎙️ Speak",
-        stop_prompt="⏹️ Stop",
-        language="en",
-        use_container_width=True,
-        just_once=True
-    )
-
-
-    if voice_message:
-
-        st.session_state.voice_text = voice_message
-
-
-    # =========================
-    # VOICE TEXT REVIEW
-    # =========================
-
-    if "voice_text" not in st.session_state:
-
-        st.session_state.voice_text = ""
-
-
-    reviewed_message = st.text_area(
-        "📝 Review your voice message:",
-        value=st.session_state.voice_text,
-        placeholder="Your spoken message will appear here...",
-        height=100
-    )
-
-
-    # =========================
-    # SEND VOICE MESSAGE
-    # =========================
-
-    if st.button(
-        "📤 Send Voice Message"
-    ):
-
-
-        if reviewed_message.strip() == "":
-
-            st.warning(
-                "Please speak something first."
-            )
-
-
-        else:
-
-
-            response = get_response(
-                reviewed_message
-            )
-
-
-            st.session_state.chat_history.append(
-                {
-                    "role": "user",
-                    "content": reviewed_message
-                }
-            )
-
-
-            st.session_state.chat_history.append(
-                {
-                    "role": "assistant",
-                    "content": response
-                }
-            )
-
-
-            st.session_state.voice_text = ""
-
-
-            st.rerun()
-
-
-
-    # =========================
-    # CLEAR CHAT
-    # =========================
-
-    if st.button(
-        "🧹 Clear Chat"
-    ):
-
-        st.session_state.chat_history = []
-
-        st.rerun()
 
 
     st.divider()
 
 
-    # =========================
-    # MEDICAL DISCLAIMER
-    # =========================
-
-    st.warning(
-        "⚠️ MedAssist AI provides general educational information "
-        "only. It does not provide medical diagnosis or replace "
-        "professional healthcare advice."
+    st.write(
+        "👤 Welcome back"
     )
 
 
+    st.subheader(
+        st.session_state.username
+    )
 
 
+    menu_options = [
+
+        "🏠 Home",
+
+        "🩺 Symptom Checker",
+
+        "💬 AI Chatbot",
+
+        "📄 Medical Report Analyzer",
+
+        "📊 My Assessment History"
+
+    ]
 
 
+    if st.session_state.username == "HarikaAdmin":
+
+        menu_options.append(
+            "👑 Admin Dashboard"
+        )
+
+
+    selected_page = st.radio(
+        "Navigation",
+        menu_options
+    )
+
+
+    st.divider()
+
+
+    if st.button(
+        "🚪 Logout",
+        use_container_width=True
+    ):
+
+        st.session_state.logged_in = False
+
+        st.session_state.username = ""
+
+        st.session_state.voice_question = ""
+
+        st.session_state.voice_response = ""
+
+
+        st.rerun()
+
+
+# =====================================================
+# HOME DASHBOARD
+# =====================================================
+
+if selected_page == "🏠 Home":
+
+    st.title(
+        "Smarter Healthcare, Better Decisions."
+    )
+
+
+    st.write(
+        f"Welcome back, {st.session_state.username}! 👋"
+    )
+
+
+    st.write(
+        "MedAssist AI helps you understand symptoms, "
+        "analyze medical reports, and receive intelligent "
+        "health guidance."
+    )
+
+
+    st.divider()
+
+
+    # =================================================
+    # HOME STATISTICS
+    # =================================================
+
+    user_assessments = get_assessments(
+
+        st.session_state.username
+
+    )
+
+
+    total_assessments = len(
+
+        user_assessments
+
+    )
+
+
+    if total_assessments > 0:
+
+        latest_assessment = "Available"
+
+    else:
+
+        latest_assessment = "None"
+
+
+    col1, col2, col3, col4 = st.columns(4)
+
+
+    with col1:
+
+        st.metric(
+
+            "🩺 Total Assessments",
+
+            total_assessments
+
+        )
+
+
+    with col2:
+
+        st.metric(
+
+            "💬 AI Chatbot",
+
+            "Available"
+
+        )
+
+
+    with col3:
+
+        st.metric(
+
+            "📄 Report Analyzer",
+
+            "Available"
+
+        )
+
+
+    with col4:
+
+        st.metric(
+
+            "📋 Latest Assessment",
+
+            latest_assessment
+
+        )
+
+
+    st.divider()
+
+
+    st.subheader(
+
+        "🩺 AI-Powered Healthcare Assistance"
+
+    )
+
+
+    st.write(
+
+        "Your intelligent healthcare companion for accessible "
+        "and informative health guidance."
+
+    )
+
+
+    st.write("")
+
+
+    col1, col2, col3 = st.columns(3)
+
+
+    with col1:
+
+        st.subheader(
+
+            "🩺 Symptom Checker"
+
+        )
+
+
+        st.write(
+
+            "Analyze your symptoms and receive AI-powered "
+            "health insights."
+
+        )
+
+
+    with col2:
+
+        st.subheader(
+
+            "💬 AI Health Chatbot"
+
+        )
+
+
+        st.write(
+
+            "Ask health-related questions and receive "
+            "intelligent responses."
+
+        )
+
+
+    with col3:
+
+        st.subheader(
+
+            "📄 Report Analyzer"
+
+        )
+
+
+        st.write(
+
+            "Upload medical reports and receive "
+            "AI-assisted analysis."
+
+        )
+
+
+    st.write("")
+
+
+    st.info(
+
+        "💡 Use the sidebar to access all MedAssist AI features."
+
+    )
+
+
+    st.warning(
+
+        "⚠️ MedAssist AI provides informational guidance only "
+        "and does not replace professional medical advice."
+
+    )
+
+
+# =====================================================
+# SYMPTOM CHECKER
+# =====================================================
+
+elif selected_page == "🩺 Symptom Checker":
+
+    st.title(
+
+        "🩺 AI Symptom Checker"
+
+    )
+
+
+    st.write(
+
+        "Analyze your symptoms using AI-powered insights."
+
+    )
+
+
+    st.divider()
+
+
+    symptom_options = [
+
+        "Fever",
+
+        "Headache",
+
+        "Cough",
+
+        "Cold",
+
+        "Sore throat",
+
+        "Body pain",
+
+        "Fatigue",
+
+        "Nausea",
+
+        "Vomiting",
+
+        "Stomach pain",
+
+        "Diarrhea",
+
+        "Dizziness",
+
+        "Shortness of breath",
+
+        "Chest pain",
+
+        "Other"
+
+    ]
+
+
+    selected_symptoms = st.multiselect(
+
+        "Select your symptoms",
+
+        symptom_options
+
+    )
+
+
+    additional_symptoms = st.text_area(
+
+        "Additional symptoms or details",
+
+        height=120,
+
+        placeholder="Describe any additional symptoms..."
+
+    )
+
+
+    st.write(
+
+        "🎙️ You can also speak your symptoms:"
+
+    )
+
+
+    voice_input = speech_to_text(
+
+        language="en",
+
+        start_prompt="🎙️ Start Recording",
+
+        stop_prompt="⏹️ Stop Recording",
+
+        just_once=True,
+
+        use_container_width=True,
+
+        key="symptom_voice"
+
+    )
+
+
+    symptom_parts = []
+
+
+    if selected_symptoms:
+
+        symptom_parts.extend(
+
+            selected_symptoms
+
+        )
+
+
+    if additional_symptoms.strip():
+
+        symptom_parts.append(
+
+            additional_symptoms.strip()
+
+        )
+
+
+    if voice_input:
+
+        symptom_parts.append(
+
+            voice_input
+
+        )
+
+
+        st.success(
+
+            f"🎙️ Voice input received: {voice_input}"
+
+        )
+
+
+    symptoms = ", ".join(
+
+        symptom_parts
+
+    )
+
+
+    if st.button(
+
+        "🔍 Analyze Symptoms",
+
+        use_container_width=True
+
+    ):
+
+
+        if not symptoms.strip():
+
+            st.warning(
+
+                "Please select, type, or speak at least one symptom."
+
+            )
+
+
+        else:
+
+            with st.spinner(
+
+                "Analyzing symptoms..."
+
+            ):
+
+                result = analyze_symptoms(
+
+                    symptoms
+
+                )
+
+
+            st.subheader(
+
+                "📋 AI Analysis Result"
+
+            )
+
+
+            st.write(
+
+                result
+
+            )
+
+
+            if isinstance(
+
+                result,
+
+                tuple
+
+            ):
+
+                disease = str(
+
+                    result[0]
+
+                ).strip()
+
+
+                risk = (
+
+                    str(
+
+                        result[1]
+
+                    ).strip()
+
+                    if len(result) > 1
+
+                    else "Unknown"
+
+                )
+
+
+            else:
+
+                disease = str(
+
+                    result
+
+                ).strip()
+
+
+                risk = "Unknown"
+
+
+            save_assessment(
+
+                st.session_state.username,
+
+                symptoms,
+
+                disease,
+
+                risk
+
+            )
+
+
+            st.success(
+
+                "Assessment saved successfully!"
+
+            )
+
+
+# =====================================================
+# AI CHATBOT
+# =====================================================
+
+elif selected_page == "💬 AI Chatbot":
+
+    st.title(
+
+        "💬 MedAssist AI Chatbot"
+
+    )
+
+
+    st.write(
+
+        "Ask health-related questions using text or voice."
+
+    )
+
+
+    st.divider()
+
+
+    question = st.text_area(
+
+        "Your Question",
+
+        height=120,
+
+        placeholder=(
+
+            "Example: What are the symptoms of dehydration?"
+
+        ),
+
+        key="chat_question"
+
+    )
+
+
+    st.write(
+
+        "🎙️ Or ask your question using voice:"
+
+    )
+
+
+    voice_result = speech_to_text(
+
+        language="en",
+
+        start_prompt="🎙️ Start Voice Input",
+
+        stop_prompt="⏹️ Stop Recording",
+
+        just_once=True,
+
+        use_container_width=True,
+
+        key="chat_voice_recorder"
+
+    )
+
+
+    if voice_result:
+
+        st.session_state.voice_question = voice_result
+
+        st.session_state.voice_response = ""
+
+
+        st.success(
+
+            "🎙️ Voice message received successfully!"
+
+        )
+
+
+    if st.session_state.voice_question:
+
+        st.info(
+
+            "📝 Review or edit your voice question before sending it to AI."
+
+        )
+
+
+        reviewed_voice_question = st.text_area(
+
+            "📝 Review Your Voice Question",
+
+            value=st.session_state.voice_question,
+
+            height=120,
+
+            key="voice_review_box"
+
+        )
+
+
+        if st.button(
+
+            "📤 Send Voice Question to AI",
+
+            use_container_width=True,
+
+            key="send_voice_to_ai"
+
+        ):
+
+
+            if not reviewed_voice_question.strip():
+
+                st.warning(
+
+                    "Please enter a question before sending."
+
+                )
+
+
+            else:
+
+                st.session_state.voice_question = (
+
+                    reviewed_voice_question.strip()
+
+                )
+
+
+                with st.spinner(
+
+                    "🤖 AI is thinking..."
+
+                ):
+
+                    st.session_state.voice_response = (
+
+                        get_response(
+
+                            st.session_state.voice_question
+
+                        )
+
+                    )
+
+
+        if st.session_state.voice_response:
+
+            st.subheader(
+
+                "🤖 AI Response"
+
+            )
+
+
+            st.write(
+
+                st.session_state.voice_response
+
+            )
+
+
+    if st.button(
+
+        "🤖 Ask AI",
+
+        use_container_width=True,
+
+        key="ask_text_question"
+
+    ):
+
+
+        if not question.strip():
+
+            st.warning(
+
+                "Please type a question first."
+
+            )
+
+
+        else:
+
+            with st.spinner(
+
+                "🤖 AI is thinking..."
+
+            ):
+
+                text_response = get_response(
+
+                    question.strip()
+
+                )
+
+
+            st.subheader(
+
+                "🤖 AI Response"
+
+            )
+
+
+            st.write(
+
+                text_response
+
+            )
 
 
 # =====================================================
 # MEDICAL REPORT ANALYZER
 # =====================================================
 
-elif page == "📄 Medical Report Analyzer":
+elif selected_page == "📄 Medical Report Analyzer":
 
     st.title(
+
         "📄 Medical Report Analyzer"
+
     )
 
 
     st.write(
-        "Upload a text-based medical report to receive "
-        "a basic AI-assisted educational analysis."
+
+        "Upload your medical report for AI-assisted analysis."
+
     )
 
 
-    # =========================
-    # INFORMATION BANNER
-    # =========================
-
-    st.info(
-        "💡 Upload a text-based medical report. "
-        "MedAssist AI will analyze the report and highlight "
-        "basic findings for educational purposes."
-    )
-
-
-    st.markdown(
-        "<br>",
-        unsafe_allow_html=True
-    )
-
-
-    # =========================
-    # FILE UPLOAD
-    # =========================
-
-    st.subheader(
-        "📤 Upload Your Medical Report"
-    )
+    st.divider()
 
 
     uploaded_file = st.file_uploader(
-        "Choose a text-based medical report",
-        type=["txt"],
-        help="Upload a .txt medical report for analysis."
+
+        "Upload your medical report",
+
+        type=[
+
+            "pdf",
+
+            "txt",
+
+            "csv",
+
+            "docx"
+
+        ]
+
     )
 
 
     if uploaded_file is not None:
 
+        if st.button(
 
-        # =========================
-        # FILE DETAILS
-        # =========================
+            "📊 Analyze Report",
 
-        st.success(
-            f"✅ Report uploaded successfully: "
-            f"{uploaded_file.name}"
-        )
-
-
-        report_text = uploaded_file.read().decode(
-            "utf-8"
-        )
-
-
-        st.divider()
-
-
-        # =========================
-        # REPORT PREVIEW
-        # =========================
-
-        st.subheader(
-            "📋 Report Preview"
-        )
-
-
-        st.text_area(
-            "Uploaded Report Content",
-            report_text,
-            height=280
-        )
-
-
-        st.divider()
-
-
-        # =========================
-        # ANALYZE BUTTON
-        # =========================
-
-        analyze_report_button = st.button(
-            "🔍 Analyze Medical Report",
             use_container_width=True
-        )
+
+        ):
 
 
-        if analyze_report_button:
+            with st.spinner(
 
+                "Analyzing report..."
 
-            if report_text.strip() == "":
+            ):
 
-                st.warning(
-                    "⚠️ The uploaded report is empty. "
-                    "Please upload a report with content."
+                result = analyze_report(
+
+                    uploaded_file
+
                 )
 
 
-            else:
+            st.subheader(
+
+                "📋 Report Analysis"
+
+            )
 
 
-                with st.spinner(
-                    "🧠 Analyzing your medical report..."
-                ):
+            st.write(
 
+                result
 
-                    findings = analyze_report(
-                        report_text
-                    )
-
-
-                st.success(
-                    "✅ Medical report analysis completed!"
-                )
-
-
-                st.divider()
-
-
-                # =========================
-                # ANALYSIS RESULTS
-                # =========================
-
-                st.subheader(
-                    "🧠 Analysis Results"
-                )
-
-
-                if findings:
-
-
-                    for index, finding in enumerate(
-                        findings,
-                        start=1
-                    ):
-
-                        st.info(
-                            f"🔹 Finding {index}\n\n"
-                            f"{finding}"
-                        )
-
-
-                else:
-
-                    st.success(
-                        "✅ No specific findings were identified "
-                        "by the basic analysis."
-                    )
-
-
-                st.divider()
-
-
-                # =========================
-                # DISCLAIMER
-                # =========================
-
-                st.warning(
-                    "⚠️ This analysis is for educational purposes only "
-                    "and is not a medical diagnosis. Please consult a "
-                    "qualified healthcare professional for interpretation "
-                    "of medical reports."
-                )
-
-# =====================================================
-
-# =====================================================
+            )
 
 
 # =====================================================
-# HEALTH DASHBOARD
+# ASSESSMENT HISTORY
 # =====================================================
 
-elif page == "📊 Health Dashboard":
+elif selected_page == "📊 My Assessment History":
 
     st.title(
-        "📊 Health Dashboard"
+
+        "📊 My Assessment History"
+
     )
+
+
+    st.write(
+
+        "View your previous AI health assessments."
+
+    )
+
+
+    st.divider()
 
 
     assessments = get_assessments(
+
         st.session_state.username
+
     )
 
 
-    if len(assessments) == 0:
+    if assessments:
 
-        st.info(
-            "No health assessments available yet."
-        )
-
-
-    else:
+        # ---------------------------------------------
+        # SAFE DATAFRAME CREATION
+        # ---------------------------------------------
 
         df = pd.DataFrame(
-            assessments,
 
-            columns=[
-                "ID",
-                "Username",
-                "Symptoms",
-                "Disease",
-                "Risk Level",
-                "Date"
-            ]
+            assessments
+
         )
 
 
-        # =========================
-        # KEY METRICS
-        # =========================
+        # Database returns six values:
+        # ID, Username, Symptoms, Disease, Risk Level, Date
+
+
+        if len(df.columns) == 6:
+
+            df.columns = [
+
+                "ID",
+
+                "Username",
+
+                "Symptoms",
+
+                "Disease",
+
+                "Risk Level",
+
+                "Timestamp"
+
+            ]
+
+
+        elif len(df.columns) == 5:
+
+            df.columns = [
+
+                "ID",
+
+                "Symptoms",
+
+                "Disease",
+
+                "Risk Level",
+
+                "Timestamp"
+
+            ]
+
+
+        elif len(df.columns) == 4:
+
+            df.columns = [
+
+                "Symptoms",
+
+                "Disease",
+
+                "Risk Level",
+
+                "Timestamp"
+
+            ]
+
+
+        else:
+
+            df.columns = [
+
+                f"Column {i + 1}"
+
+                for i in range(
+
+                    len(df.columns)
+
+                )
+
+            ]
+
+
+        # ---------------------------------------------
+        # DATE CONVERSION
+        # ---------------------------------------------
+
+        if "Timestamp" in df.columns:
+
+            df["Timestamp"] = pd.to_datetime(
+
+                df["Timestamp"],
+
+                errors="coerce"
+
+            )
+
+
+        # ---------------------------------------------
+        # SUMMARY CARDS
+        # ---------------------------------------------
+
+        st.subheader(
+
+            "📌 Assessment Summary"
+
+        )
+
 
         total_assessments = len(
+
             df
+
         )
 
 
-        high_risk_count = len(
-            df[
-                df["Risk Level"] == "High"
-            ]
-        )
+        if "Disease" in df.columns:
+
+            assessment_types = df[
+
+                "Disease"
+
+            ].nunique()
+
+        else:
+
+            assessment_types = 0
 
 
-        moderate_risk_count = len(
-            df[
-                df["Risk Level"] == "Moderate"
-            ]
-        )
+        if (
+
+            "Timestamp" in df.columns
+
+            and pd.api.types.is_datetime64_any_dtype(
+
+                df["Timestamp"]
+
+            )
+
+        ):
+
+            active_days = (
+
+                df["Timestamp"]
+
+                .dt.date
+
+                .nunique()
+
+            )
+
+        else:
+
+            active_days = 0
 
 
-        low_risk_count = len(
-            df[
-                df["Risk Level"] == "Low"
-            ]
-        )
-
-
-        col1, col2, col3, col4 = st.columns(4)
+        col1, col2, col3 = st.columns(3)
 
 
         with col1:
 
             st.metric(
+
                 "🩺 Total Assessments",
+
                 total_assessments
+
             )
 
 
         with col2:
 
             st.metric(
-                "🚨 High Risk",
-                high_risk_count
+
+                "📂 Assessment Types",
+
+                assessment_types
+
             )
 
 
         with col3:
 
             st.metric(
-                "⚠️ Moderate Risk",
-                moderate_risk_count
-            )
 
+                "📅 Active Days",
 
-        with col4:
+                active_days
 
-            st.metric(
-                "✅ Low Risk",
-                low_risk_count
             )
 
 
         st.divider()
 
 
-        # =========================
-        # RISK LEVEL DISTRIBUTION
-        # =========================
+        # ---------------------------------------------
+        # DOWNLOAD BUTTON
+        # ---------------------------------------------
 
-        st.subheader(
-            "📊 Risk Level Distribution"
-        )
+        download_df = df.copy()
 
 
-        risk_counts = df[
-            "Risk Level"
-        ].value_counts()
+        if "Timestamp" in download_df.columns:
 
+            download_df["Timestamp"] = (
 
-        st.bar_chart(
-            risk_counts
-        )
+                download_df["Timestamp"]
 
+                .astype(str)
 
-        # =========================
-        # CONDITION DISTRIBUTION
-        # =========================
-
-        st.subheader(
-            "🩺 Condition Distribution"
-        )
-
-
-        disease_counts = df[
-            "Disease"
-        ].value_counts()
-
-
-        st.bar_chart(
-            disease_counts
-        )
-
-
-        st.divider()
-
-
-        # =========================
-        # ASSESSMENT HISTORY
-        # =========================
-
-        st.subheader(
-            "📋 Assessment History"
-        )
-
-
-        display_df = df[
-            [
-                "Symptoms",
-                "Disease",
-                "Risk Level",
-                "Date"
-            ]
-        ]
-
-
-        st.dataframe(
-            display_df,
-
-            use_container_width=True,
-
-            hide_index=True
-        )
-
-
-        st.divider()
-
-
-        # =========================
-        # HEALTH INSIGHT
-        # =========================
-
-        st.subheader(
-            "💡 Health Insight"
-        )
-
-
-        if high_risk_count > 0:
-
-            st.error(
-                "🚨 You have high-risk assessments in your history. "
-                "Please consult a qualified healthcare professional."
             )
 
 
-        elif moderate_risk_count > 0:
+        csv_data = download_df.to_csv(
 
-            st.warning(
-                "⚠️ Some assessments indicate moderate risk. "
-                "Monitor your symptoms and seek professional advice "
-                "if symptoms persist."
+            index=False
+
+        )
+
+
+        st.download_button(
+
+            label="📥 Download Assessment History",
+
+            data=csv_data,
+
+            file_name="medassist_assessment_history.csv",
+
+            mime="text/csv",
+
+            use_container_width=True
+
+        )
+
+
+        st.divider()
+
+
+        # ---------------------------------------------
+        # SYMPTOM FREQUENCY CHART
+        # ---------------------------------------------
+
+        st.subheader(
+
+            "📊 Most Frequently Reported Symptoms"
+
+        )
+
+
+        all_symptoms = []
+
+
+        if "Symptoms" in df.columns:
+
+            for symptom_text in df["Symptoms"]:
+
+                if pd.notna(symptom_text):
+
+                    symptoms_list = str(
+
+                        symptom_text
+
+                    ).split(",")
+
+
+                    for symptom in symptoms_list:
+
+                        clean_symptom = (
+
+                            symptom.strip()
+
+                        )
+
+
+                        if clean_symptom:
+
+                            all_symptoms.append(
+
+                                clean_symptom
+
+                            )
+
+
+        if all_symptoms:
+
+            symptom_counts = (
+
+                pd.Series(
+
+                    all_symptoms
+
+                )
+
+                .value_counts()
+
+                .head(10)
+
+            )
+
+
+            st.bar_chart(
+
+                symptom_counts,
+
+                use_container_width=True
+
             )
 
 
         else:
 
-            st.success(
-                "✅ Your recorded assessments currently show low-risk results."
+            st.info(
+
+                "No symptom data available for chart."
+
             )
 
 
+        st.divider()
+
+
+        # ---------------------------------------------
+        # ASSESSMENT ACTIVITY CHART
+        # ---------------------------------------------
+
+        st.subheader(
+
+            "📈 Assessment Activity Over Time"
+
+        )
+
+
+        if (
+
+            "Timestamp" in df.columns
+
+            and not df["Timestamp"].isna().all()
+
+        ):
+
+            valid_dates = df.dropna(
+
+                subset=[
+
+                    "Timestamp"
+
+                ]
+
+            ).copy()
+
+
+            daily_activity = (
+
+                valid_dates
+
+                .assign(
+
+                    Date=valid_dates[
+
+                        "Timestamp"
+
+                    ].dt.date
+
+                )
+
+                .groupby(
+
+                    "Date"
+
+                )
+
+                .size()
+
+                .rename(
+
+                    "Assessments"
+
+                )
+
+            )
+
+
+            st.line_chart(
+
+                daily_activity,
+
+                use_container_width=True
+
+            )
+
+
+        else:
+
+            st.info(
+
+                "No date data available for chart."
+
+            )
+
+
+        st.divider()
+
+
+        # ---------------------------------------------
+        # RISK LEVEL CHART
+        # ---------------------------------------------
+
+        st.subheader(
+
+            "⚠️ Risk Level Distribution"
+
+        )
+
+
+        if "Risk Level" in df.columns:
+
+            risk_counts = (
+
+                df["Risk Level"]
+
+                .astype(str)
+
+                .str.strip()
+
+                .value_counts()
+
+            )
+
+
+            if not risk_counts.empty:
+
+                st.bar_chart(
+
+                    risk_counts,
+
+                    use_container_width=True
+
+                )
+
+
+            else:
+
+                st.info(
+
+                    "No risk-level data available."
+
+                )
+
+
+        else:
+
+            st.info(
+
+                "Risk-level data is unavailable."
+
+            )
+
+
+    else:
+
+        st.info(
+
+            "No assessment history found."
+
+        )
+
+
 # =====================================================
-# ABOUT
+# ADMIN DASHBOARD
 # =====================================================
 
-elif page == "ℹ️ About":
+elif selected_page == "👑 Admin Dashboard":
+
+    if st.session_state.username != "HarikaAdmin":
+
+        st.error(
+
+            "Unauthorized access."
+
+        )
+
+
+        st.stop()
+
 
     st.title(
-        "ℹ️ About MedAssist AI"
+
+        "👑 Admin Dashboard"
+
     )
 
 
     st.write(
-        "MedAssist AI is a healthcare support application built "
-        "using Python, Machine Learning, SQLite, and Streamlit."
+
+        "Monitor registered users and login activity."
+
     )
 
+
+    st.divider()
+
+
+    users = get_all_users()
+
+
+    history = get_login_history()
+
+
+    total_users = len(
+
+        users
+
+    )
+
+
+    total_logins = len(
+
+        history
+
+    )
+
+
+    col1, col2, col3 = st.columns(3)
+
+
+    with col1:
+
+        st.metric(
+
+            "👥 Total Users",
+
+            total_users
+
+        )
+
+
+    with col2:
+
+        st.metric(
+
+            "🔐 Total Logins",
+
+            total_logins
+
+        )
+
+
+    with col3:
+
+        st.metric(
+
+            "🟢 Admin Status",
+
+            "Active"
+
+        )
+
+
+    st.divider()
+
+
+    # =================================================
+    # LOGIN ACTIVITY CHART
+    # =================================================
 
     st.subheader(
-        "Technologies Used"
+
+        "📈 Login Activity"
+
     )
 
 
-    st.write(
-        "🐍 Python"
-    )
+    if history:
+
+        history_df = pd.DataFrame(
+
+            history,
+
+            columns=[
+
+                "Username",
+
+                "Login Time"
+
+            ]
+
+        )
 
 
-    st.write(
-        "🤖 Machine Learning"
-    )
+        history_df["Login Time"] = pd.to_datetime(
+
+            history_df["Login Time"],
+
+            errors="coerce"
+
+        )
 
 
-    st.write(
-        "🌲 Random Forest Classifier"
-    )
+        valid_history = history_df.dropna(
+
+            subset=[
+
+                "Login Time"
+
+            ]
+
+        )
 
 
-    st.write(
-        "📊 Pandas"
-    )
+        if not valid_history.empty:
+
+            login_activity = (
+
+                valid_history
+
+                .assign(
+
+                    Date=valid_history[
+
+                        "Login Time"
+
+                    ].dt.date
+
+                )
+
+                .groupby(
+
+                    "Date"
+
+                )
+
+                .size()
+
+                .rename(
+
+                    "Logins"
+
+                )
+
+            )
 
 
-    st.write(
-        "🗄️ SQLite"
-    )
+            st.line_chart(
+
+                login_activity,
+
+                use_container_width=True
+
+            )
 
 
-    st.write(
-        "💬 AI Chatbot"
-    )
+        else:
+
+            st.info(
+
+                "No valid login dates available."
+
+            )
 
 
-    st.write(
-        "📄 Medical Report Analyzer"
-    )
+    else:
+
+        st.info(
+
+            "No login activity available."
+
+        )
 
 
-    st.write(
-        "🔐 User Authentication"
-    )
+    st.divider()
 
 
-    st.write(
-        "💡 Recommendation System"
-    )
-
-
-    st.write(
-        "🎨 Custom CSS"
-    )
-
-
-    st.write(
-        "🖥️ Streamlit"
-    )
-
+    # =================================================
+    # REGISTERED USERS
+    # =================================================
 
     st.subheader(
-        "Disclaimer"
+
+        "👥 Registered Users"
+
     )
 
 
-    st.warning(
-        "This application is developed for educational purposes only. "
-        "The predictions should not be considered medical advice "
-        "or professional diagnosis."
+    if users:
+
+        users_df = pd.DataFrame(
+
+            users,
+
+            columns=[
+
+                "ID",
+
+                "Username",
+
+                "Login Count"
+
+            ]
+
+        )
+
+
+        st.dataframe(
+
+            users_df,
+
+            use_container_width=True,
+
+            hide_index=True
+
+        )
+
+
+    else:
+
+        st.info(
+
+            "No registered users found."
+
+        )
+
+
+    st.divider()
+
+
+    # =================================================
+    # LOGIN HISTORY
+    # =================================================
+
+    st.subheader(
+
+        "🔐 Login History"
+
     )
 
+
+    if history:
+
+        history_df = pd.DataFrame(
+
+            history,
+
+            columns=[
+
+                "Username",
+
+                "Login Time"
+
+            ]
+
+        )
+
+
+        st.dataframe(
+
+            history_df,
+
+            use_container_width=True,
+
+            hide_index=True
+
+        )
+
+
+    else:
+
+        st.info(
+
+            "No login history found."
+
+        )
+
+
+# =====================================================
+# FOOTER
+# =====================================================
+
+st.divider()
+
+
+st.caption(
+
+    "🩺 MedAssist AI | AI-powered healthcare assistance"
+
+)
