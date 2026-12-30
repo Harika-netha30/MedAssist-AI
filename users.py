@@ -256,3 +256,21 @@ def get_login_history(username: str):
             (username,),
         )
         return cursor.fetchall()
+
+
+
+def get_all_users():
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute(adapt_query("SELECT id, username, login_count FROM users ORDER BY id DESC"))
+        return cursor.fetchall()
+
+
+def get_login_history(username=None):
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        if username:
+            cursor.execute(adapt_query("SELECT id, login_time FROM login_history WHERE username = ? ORDER BY id DESC"), (username,))
+        else:
+            cursor.execute(adapt_query("SELECT username, login_time FROM login_history ORDER BY id DESC"))
+        return cursor.fetchall()
